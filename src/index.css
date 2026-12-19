@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  color-scheme: dark;
+}
+
+html, body, #root { height: 100%; background: #000; }
+body {
+  @apply font-sans text-ink-100 antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+  text-rendering: optimizeLegibility;
+}
+* { -webkit-touch-callout: none; }
+input, textarea, select { font-size: 16px !important; /* verhindert Auto-Zoom auf iOS */ -webkit-user-select: text; user-select: text; }
+button { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+::selection { background: rgba(245, 154, 43, 0.35); }
+
+@layer components {
+  .label { @apply font-mono text-[11px] uppercase tracking-[0.22em] text-ink-400; }
+  .label-strong { @apply font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-100; }
+  .card {
+    @apply rounded-card border border-white/[0.06] shadow-card;
+    background: linear-gradient(180deg, #141417 0%, #0d0d0f 100%);
+  }
+  .card-flat { @apply rounded-card border border-white/[0.06] bg-ink-850; }
+  .widget {
+    @apply rounded-widget border border-white/[0.07] shadow-card;
+    background: radial-gradient(120% 140% at 0% 0%, #1c1c21 0%, #0b0b0d 60%);
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-[15px] font-semibold transition active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100;
+  }
+  .btn-primary { @apply btn bg-ink-100 text-black hover:bg-white; }
+  .btn-ghost { @apply btn border border-white/10 bg-white/[0.03] text-ink-100 hover:bg-white/[0.07]; }
+  .btn-xp { @apply btn text-black shadow-xpglow; background: linear-gradient(90deg, #f59a2b, #f7c37c); }
+  .btn-go { @apply btn bg-go text-black; }
+  .btn-bad { @apply btn bg-bad text-white; }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-200;
+  }
+  .input {
+    @apply w-full rounded-2xl border border-white/10 bg-ink-850 px-4 py-3.5 text-ink-100 placeholder:text-ink-500 outline-none transition focus:border-white/30 focus:bg-ink-800;
+  }
+  .divider { @apply h-px w-full bg-white/[0.06]; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  .lv-num { text-shadow: 5px 5px 0 #4d5a70, 0 0 30px rgba(125, 143, 168, 0.15); }
+  .dot-grid {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+  .glyph-outline { -webkit-text-stroke: 1.5px rgba(125, 143, 168, 0.55); color: transparent; }
+  .pt-safe { padding-top: max(var(--sat), 12px); }
+  .pb-safe { padding-bottom: max(var(--sab), 12px); }
+  .pl-safe { padding-left: var(--sal); }
+  .pr-safe { padding-right: var(--sar); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
