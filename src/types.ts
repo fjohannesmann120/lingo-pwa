@@ -72,6 +72,8 @@ export interface Settings {
   confetti: boolean;
   autoSpeak: boolean;
   slowRate: number;
+  /** iOS: Ton auch bei aktiviertem Stumm-Schalter */
+  ignoreMute: boolean;
 }
 
 export interface Stats {

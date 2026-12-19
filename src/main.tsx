@@ -3,6 +3,12 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { StoreProvider } from './state/store';
+import { installAudioUnlock } from './lib/sound';
+import { installSpeechUnlock } from './lib/speech';
+
+// iOS gibt Ton erst nach einer Berührung frei – wir entsperren beim ersten Tippen
+installAudioUnlock();
+installSpeechUnlock();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

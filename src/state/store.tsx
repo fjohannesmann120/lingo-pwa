@@ -4,7 +4,7 @@ import { loadState, saveState, requestPersistence } from '../lib/storage';
 import { newCard, review } from '../lib/srs';
 import { dayKey, daysBetween } from '../lib/date';
 import { levelInfo, newlyUnlocked, type Achievement } from '../lib/gamification';
-import { setSoundEnabled, sfx } from '../lib/sound';
+import { setIgnoreMuteSwitch, setSoundEnabled, sfx } from '../lib/sound';
 
 export interface Toast {
   id: number;
@@ -90,6 +90,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => setSoundEnabled(state.settings.sound), [state.settings.sound]);
+  useEffect(() => setIgnoreMuteSwitch(state.settings.ignoreMute), [state.settings.ignoreMute]);
 
   const mutate = useCallback((fn: (d: AppState) => void) => {
     const d = structuredClone(stateRef.current);

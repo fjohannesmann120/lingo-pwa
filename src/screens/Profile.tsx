@@ -3,8 +3,8 @@ import { useStore } from '../state/store';
 import { COURSES } from '../data';
 import { ACHIEVEMENTS, currentStreak, levelInfo, rankFor, totalXp, learnedCount } from '../lib/gamification';
 import { exportBackup, readBackup, shareBackup, defaultState } from '../lib/storage';
-import { speak, speechSupported, hasVoiceFor } from '../lib/speech';
-import { sfx } from '../lib/sound';
+import { speak, speechSupported, hasVoiceFor, voicesFor, unlockSpeech } from '../lib/speech';
+import { sfx, unlockAudio, audioState, audioSessionSupported } from '../lib/sound';
 import { fireConfetti } from '../components/Confetti';
 import { SectionHeader, SegmentBar } from '../components/ui';
 import { StreakCalendar } from '../components/Widgets';
@@ -171,6 +171,13 @@ export function Profile() {
         </div>
         <div className="divide-y divide-white/[0.05] border-t border-white/[0.05]">
           <Toggle checked={state.settings.sound} onChange={(v) => { updateSettings({ sound: v }); if (v) setTimeout(() => sfx.correct(), 50); }} label="Sound-Effekte" desc="Dezente Töne über die Web Audio API" />
+          <Toggle
+            checked={state.settings.ignoreMute}
+            onChange={(v) => updateSettings({ ignoreMute: v })}
+            label="Auch im Stumm-Modus"
+            desc={audioSessionSupported() ? 'Ton trotz Stumm-Schalter (pausiert dafür Musik anderer Apps)' : 'Nicht unterstützt: Stumm-Schalter am iPhone ausschalten'}
+          />
+          <SoundTest />
           <Toggle checked={state.settings.confetti} onChange={(v) => { updateSettings({ confetti: v }); if (v) fireConfetti(0.5); }} label="Konfetti & Animationen" />
           <Toggle checked={state.settings.translit} onChange={(v) => updateSettings({ translit: v })} label="Russische Lautschrift" desc="Привет → Priwet" />
           <Toggle checked={state.settings.autoSpeak} onChange={(v) => updateSettings({ autoSpeak: v })} label="Automatisch vorlesen" desc="Wörter beim Erscheinen aussprechen" />
@@ -239,6 +246,45 @@ export function Profile() {
         <p className="label-strong mb-2">Auf dem iPhone installieren</p>
         Öffne die App in Safari → Teilen-Symbol → „Zum Home-Bildschirm“. Danach startet LINGO im Vollbild wie eine native App.
       </section>
+    </div>
+  );
+}
+
+function SoundTest() {
+  const [info, setInfo] = useState<string[] | null>(null);
+  const run = () => {
+    // Läuft direkt im Klick → zählt als Nutzer-Geste und entsperrt iOS
+    unlockAudio();
+    unlockSpeech();
+    sfx.complete();
+    setTimeout(() => speak('Hola, ¿qué tal?', 'es-ES'), 700);
+    setTimeout(() => speak('Привет, как дела?', 'ru-RU'), 2400);
+    setTimeout(() => {
+      const es = voicesFor('es-ES');
+      const ru = voicesFor('ru-RU');
+      setInfo([
+        `Audio: ${audioState()}`,
+        `Sprachausgabe: ${speechSupported() ? 'verfügbar' : 'nicht verfügbar'}`,
+        `Stimmen Spanisch: ${es.length ? es.slice(0, 3).map((v) => v.name).join(', ') : 'keine gefunden'}`,
+        `Stimmen Russisch: ${ru.length ? ru.slice(0, 3).map((v) => v.name).join(', ') : 'keine gefunden'}`,
+        `Stumm-Modus-Umgehung: ${audioSessionSupported() ? 'unterstützt' : 'nicht unterstützt (iOS < 17)'}`,
+      ]);
+    }, 400);
+  };
+  return (
+    <div className="px-4 py-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <span>
+          <span className="block text-[15px] font-medium">Ton-Test</span>
+          <span className="block text-[13px] text-ink-400">Spielt Effekt, Spanisch und Russisch ab</span>
+        </span>
+        <button className="btn-ghost !px-4 !py-2" onClick={run}>Testen</button>
+      </div>
+      {info && (
+        <ul className="mt-3 space-y-1 rounded-xl bg-white/[0.03] p-3 font-mono text-[11px] text-ink-300">
+          {info.map((l) => <li key={l}>{l}</li>)}
+        </ul>
+      )}
     </div>
   );
 }
