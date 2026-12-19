@@ -1,5 +1,8 @@
 export type Lang = 'es' | 'ru';
 
+/** Gemeinsamer Europäischer Referenzrahmen */
+export type Cefr = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+
 export interface VocabItem {
   id: string;
   /** Wort/Phrase in der Zielsprache */
@@ -21,6 +24,9 @@ export interface Sentence {
 
 export interface Lesson {
   id: string;
+  level: Cefr;
+  /** Kurzer Grammatik-/Kultur-Tipp auf Deutsch */
+  tip?: string;
   title: string;
   subtitle: string;
   icon: string;
@@ -98,6 +104,8 @@ export interface AppState {
   achievements: Record<string, number>;
   stats: Stats;
   createdAt: number;
+  /** Zeitpunkt des letzten exportierten Backups */
+  lastBackupAt: number | null;
 }
 
 export type ExerciseKind = 'mc' | 'mcReverse' | 'listen' | 'build' | 'write';

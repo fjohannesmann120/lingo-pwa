@@ -21,6 +21,7 @@ export function defaultState(): AppState {
     achievements: {},
     stats: { lessonsCompleted: 0, perfectRounds: 0, answers: 0, correct: 0, bestCombo: 0, reviews: 0, cyrillicBest: 0, sessions: 0 },
     createdAt: Date.now(),
+    lastBackupAt: null,
   };
 }
 

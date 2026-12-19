@@ -1,8 +1,33 @@
 import type { Course, Lang, Lesson, VocabItem } from '../types';
 import { spanish } from './es';
 import { russian } from './ru';
+import { SPANISH_A1, SPANISH_BASE_TIPS } from './es-a1';
+import { RUSSIAN_A1, RUSSIAN_BASE_TIPS } from './ru-a1';
 
-export const COURSES: Record<Lang, Course> = { es: spanish, ru: russian };
+/** Didaktische Reihenfolge der Lektionen (IDs bleiben stabil, nur die Anzeige wird sortiert). */
+const ORDER = [
+  'basics', 'greetings', 'intro', 'numbers', 'family', 'daily', 'home', 'colors', 'adjectives',
+  'food', 'fruitveg', 'restaurant', 'shopping', 'clothes', 'time', 'clock', 'months', 'weather',
+  'travel', 'transport', 'city', 'places', 'questions', 'verbs', 'verbs2', 'body', 'jobs',
+  'hobbies', 'feelings', 'numbers2',
+];
+const LEVEL_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+function assemble(base: Course, extra: Lesson[], tips: Record<string, string>): Course {
+  const rank = (id: string) => {
+    const i = ORDER.indexOf(id);
+    return i === -1 ? 999 : i;
+  };
+  const lessons = [...base.lessons.map((l) => ({ ...l, tip: l.tip ?? tips[l.id] })), ...extra].sort(
+    (a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level) || rank(a.id) - rank(b.id),
+  );
+  return { ...base, lessons };
+}
+
+export const COURSES: Record<Lang, Course> = {
+  es: assemble(spanish, SPANISH_A1, SPANISH_BASE_TIPS),
+  ru: assemble(russian, RUSSIAN_A1, RUSSIAN_BASE_TIPS),
+};
 
 export const CUSTOM_LESSON_ID = 'custom';
 
@@ -12,6 +37,7 @@ export function customLesson(lang: Lang, custom: VocabItem[]): Lesson {
     title: 'Meine Wörter',
     subtitle: lang === 'es' ? 'Deine eigene Sammlung' : 'Deine eigene Sammlung',
     icon: '✚',
+    level: 'A1',
     items: custom,
     sentences: [],
   };

@@ -6,6 +6,7 @@ import { dayKey } from '../lib/date';
 import { isDue, strength } from '../lib/srs';
 import { ProgressBar, SegmentBar, Pill } from '../components/ui';
 import { XpChart, YearDots } from '../components/Widgets';
+import { RoadmapStrip } from '../components/Roadmap';
 import { IconBolt, IconCards, IconChevronRight, IconFlame, IconQuote, IconTarget, IconTrend, IconTrendDown } from '../components/Icons';
 import type { SkillKey } from '../types';
 
@@ -46,9 +47,25 @@ export function Home() {
   const totalItems = course.lessons.reduce((n, l) => n + l.items.length, 0) + lp.custom.length;
   const weekday = (now.getDay() + 6) % 7;
   const quote = QUOTES[(now.getDate() + 3) % QUOTES.length];
+  const totalLearned = learnedCount(state, 'es') + learnedCount(state, 'ru');
+  const backupDays = state.lastBackupAt ? (Date.now() - state.lastBackupAt) / 86_400_000 : Infinity;
+  const needsBackup = totalLearned >= 20 && backupDays > 14;
 
   return (
     <div className="space-y-4 lg:space-y-5">
+      {needsBackup && (
+        <button onClick={() => nav.setTab('profile')} className="flex w-full items-center gap-3 rounded-2xl border border-xp/25 bg-xp/[0.07] px-4 py-3 text-left">
+          <span className="text-lg">⤓</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Sichere deinen Fortschritt</span>
+            <span className="block text-xs text-ink-400">
+              {state.lastBackupAt ? `Letztes Backup vor ${Math.floor(backupDays)} Tagen` : 'Noch kein Backup'} · {totalLearned} Wörter gelernt
+            </span>
+          </span>
+          <IconChevronRight size={16} className="text-ink-500" />
+        </button>
+      )}
+
       {/* Planner-Kopf */}
       <div className="flex items-end justify-between gap-4 pb-1">
         <div>
@@ -128,6 +145,8 @@ export function Home() {
               </div>
             </div>
           </section>
+
+          <RoadmapStrip />
         </div>
 
         <div className="space-y-4 lg:space-y-5">

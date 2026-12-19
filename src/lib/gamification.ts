@@ -2,6 +2,7 @@ import type { AppState, Lang } from '../types';
 import { COURSES } from '../data';
 import { isLearned } from './srs';
 import { dayKey, addDays } from './date';
+import { levelProgress } from './cefr';
 
 // ───────────── Level & Ränge ─────────────
 /** XP, die man von Level n auf n+1 braucht */
@@ -68,8 +69,9 @@ export interface Achievement {
   test: (s: AppState) => boolean;
 }
 
-const lessonsDone = (s: AppState, lang: Lang) =>
-  COURSES[lang].lessons.filter((l) => (s.langs[lang].lessons[l.id]?.completions ?? 0) > 0).length;
+const lessonsDone = (s: AppState, lang: Lang, level?: string) =>
+  COURSES[lang].lessons.filter((l) => (!level || l.level === level) && (s.langs[lang].lessons[l.id]?.completions ?? 0) > 0).length;
+const lessonCount = (lang: Lang, level: string) => COURSES[lang].lessons.filter((l) => l.level === level).length;
 
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first_lesson', title: 'Erster Schritt', desc: 'Schließe deine erste Lektion ab', icon: '◆', test: (s) => s.stats.lessonsCompleted >= 1 },
@@ -85,8 +87,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'reviews_50', title: 'Wiederholer', desc: '50 Karten im Smart-Review', icon: '↻', test: (s) => s.stats.reviews >= 50 },
   { id: 'bilingual', title: 'Zweisprachig', desc: 'Lektion in Spanisch und Russisch', icon: '⇄', test: (s) => lessonsDone(s, 'es') > 0 && lessonsDone(s, 'ru') > 0 },
   { id: 'collector', title: 'Sammler', desc: 'Füge eine eigene Vokabel hinzu', icon: '✚', test: (s) => s.langs.es.custom.length + s.langs.ru.custom.length > 0 },
-  { id: 'es_all', title: '¡Olé!', desc: 'Alle Spanisch-Lektionen abgeschlossen', icon: 'ñ', test: (s) => lessonsDone(s, 'es') === COURSES.es.lessons.length },
-  { id: 'ru_all', title: 'Молодец!', desc: 'Alle Russisch-Lektionen abgeschlossen', icon: 'Ж', test: (s) => lessonsDone(s, 'ru') === COURSES.ru.lessons.length },
+  { id: 'es_all', title: '¡Olé!', desc: 'Alle A1-Lektionen Spanisch gespielt', icon: 'ñ', test: (s) => lessonsDone(s, 'es', 'A1') === lessonCount('es', 'A1') },
+  { id: 'ru_all', title: 'Молодец!', desc: 'Alle A1-Lektionen Russisch gespielt', icon: 'Ж', test: (s) => lessonsDone(s, 'ru', 'A1') === lessonCount('ru', 'A1') },
+  { id: 'es_a1', title: 'A1 Spanisch', desc: 'Niveau A1 Spanisch gesichert (85 %)', icon: 'A1', test: (s) => levelProgress(s, 'es', 'A1').done },
+  { id: 'ru_a1', title: 'A1 Russisch', desc: 'Niveau A1 Russisch gesichert (85 %)', icon: 'A1', test: (s) => levelProgress(s, 'ru', 'A1').done },
+  { id: 'words_250', title: 'Wortschatz 250', desc: '250 Wörter gelernt', icon: '250', test: (s) => learnedCount(s, 'es') + learnedCount(s, 'ru') >= 250 },
   { id: 'level_10', title: 'Gold-Rang', desc: 'Level 10 in einer Sprache', icon: '★', test: (s) => levelInfo(Math.max(s.langs.es.xp, s.langs.ru.xp)).level >= 10 },
 ];
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { NavCtx, type Nav, type Overlay, type Tab } from './nav';
 import { useStore } from './state/store';
 import { LangSwitch, Toasts } from './components/ui';
+import { RoadmapChip } from './components/Roadmap';
 import { IconBook, IconCards, IconFlame, IconPath, IconSun, IconUser } from './components/Icons';
 import { currentStreak, QUOTES } from './lib/gamification';
 import { Home } from './screens/Home';
@@ -59,7 +60,8 @@ export default function App() {
             </div>
             <p className="label mt-3 leading-relaxed">Kontrolliere deinen Tag.<br />Meistere deine Sprache.</p>
           </div>
-          <div className="mb-6"><LangSwitch /></div>
+          <div className="mb-3"><LangSwitch /></div>
+          <div className="mb-6"><RoadmapChip withLabel /></div>
           <nav className="flex flex-col gap-1">
             {TABS.map(({ id, label, icon: I }) => (
               <button
@@ -85,7 +87,7 @@ export default function App() {
             <div className="mx-auto flex max-w-xl items-center justify-between px-4 pb-3">
               <div className="flex items-center gap-2">
                 <span className="text-[19px] font-extrabold tracking-tight">LINGO</span>
-                <span className="font-mono text-[10px] text-ink-500">/ {state.activeLang === 'es' ? 'ESPAÑOL' : 'РУССКИЙ'}</span>
+                <RoadmapChip />
               </div>
               <div className="flex items-center gap-2">
                 <span className={`chip !px-2 ${streak > 0 ? '!border-xp/30 !text-xp-soft' : ''}`} aria-label={`${streak} Tage Streak`}>

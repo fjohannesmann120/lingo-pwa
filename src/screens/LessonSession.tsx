@@ -33,12 +33,12 @@ export function LessonSession({ lessonId, mixed }: Props) {
     if (mixed) {
       const set = new Set(mixed.itemIds);
       const sentences = shuffle(COURSES[lang].lessons.flatMap((x) => x.sentences)).slice(0, 2);
-      l = { id: 'mixed', title: mixed.title, subtitle: '', icon: '↻', items: pool.filter((i) => set.has(i.id)), sentences };
+      l = { id: 'mixed', level: 'A1', title: mixed.title, subtitle: '', icon: '↻', items: pool.filter((i) => set.has(i.id)), sentences };
     } else {
       l = findLesson(lang, lessonId!, lp.custom);
     }
-    const lessonObj = l ?? { id: 'empty', title: '–', subtitle: '', icon: '', items: [], sentences: [] };
-    return { lesson: lessonObj, queue: buildSession(lessonObj, lp, pool, mixed ? 10 : 8) };
+    const lessonObj: Lesson = l ?? { id: 'empty', level: 'A1', title: '–', subtitle: '', icon: '', items: [], sentences: [] };
+    return { lesson: lessonObj, queue: buildSession(lessonObj, lp, pool, mixed ? 10 : lessonObj.items.length > 12 ? 10 : 8) };
   });
 
   const [queue, setQueue] = useState<Exercise[]>(initialQueue);
@@ -183,6 +183,12 @@ export function LessonSession({ lessonId, mixed }: Props) {
                   </span>
                 </div>
               ))}
+            </div>
+          )}
+          {lesson.tip && (
+            <div className="mt-6 w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
+              <p className="label mb-1.5">Merke</p>
+              <p className="text-[14px] leading-relaxed text-ink-200">{lesson.tip}</p>
             </div>
           )}
           {finished.outcome.levelUp && (

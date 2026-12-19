@@ -42,6 +42,7 @@ interface Store {
   addCustom: (lang: Lang, item: Omit<VocabItem, 'id' | 'custom'>) => void;
   removeCustom: (lang: Lang, id: string) => void;
   replaceState: (s: AppState) => void;
+  markBackup: () => void;
   toasts: Toast[];
   pushToast: (t: Omit<Toast, 'id'>) => void;
   dismissToast: (id: number) => void;
@@ -185,6 +186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           delete d.langs[lang].srs[id];
         }),
       replaceState: (s) => mutate((d) => void Object.assign(d, s)),
+      markBackup: () => mutate((d) => void (d.lastBackupAt = Date.now())),
       toasts,
       pushToast,
       dismissToast,

@@ -16,16 +16,15 @@ const uniqBy = <T,>(arr: T[], key: (t: T) => string) => {
   return arr.filter((x) => (seen.has(key(x)) ? false : (seen.add(key(x)), true)));
 };
 
-function distractors(item: VocabItem, pool: VocabItem[], field: 'de' | 'target', n = 3): string[] {
-  const candidates = uniqBy(
-    shuffle(pool.filter((p) => p.id !== item.id && p[field] !== item[field])),
-    (p) => p[field],
-  );
+function distractors(item: VocabItem, pool: VocabItem[], field: 'de' | 'target', n = 3, preferred: VocabItem[] = []): string[] {
+  const ok = (p: VocabItem) => p.id !== item.id && p[field] !== item[field];
+  // Erst Wörter aus derselben Lektion (ähnliches Thema = echte Herausforderung), dann der Rest
+  const candidates = uniqBy([...shuffle(preferred.filter(ok)), ...shuffle(pool.filter(ok))], (p) => p[field]);
   return candidates.slice(0, n).map((p) => p[field]);
 }
 
-function makeOptions(item: VocabItem, pool: VocabItem[], field: 'de' | 'target') {
-  return shuffle([item[field], ...distractors(item, pool, field)]);
+function makeOptions(item: VocabItem, pool: VocabItem[], field: 'de' | 'target', preferred: VocabItem[] = []) {
+  return shuffle([item[field], ...distractors(item, pool, field, 3, preferred)]);
 }
 
 function buildExercise(s: Sentence, pool: VocabItem[], others: Sentence[]): Exercise {
@@ -39,13 +38,13 @@ function buildExercise(s: Sentence, pool: VocabItem[], others: Sentence[]): Exer
   return { key: `build-${s.id}`, kind: 'build', sentence: s, tokens: shuffle([...tokens, ...distract]) };
 }
 
-export function itemExercise(kind: ExerciseKind, item: VocabItem, pool: VocabItem[]): Exercise {
+export function itemExercise(kind: ExerciseKind, item: VocabItem, pool: VocabItem[], preferred: VocabItem[] = []): Exercise {
   switch (kind) {
     case 'mc':
     case 'listen':
-      return { key: `${kind}-${item.id}`, kind, item, options: makeOptions(item, pool, 'de') };
+      return { key: `${kind}-${item.id}`, kind, item, options: makeOptions(item, pool, 'de', preferred) };
     case 'mcReverse':
-      return { key: `${kind}-${item.id}`, kind, item, options: makeOptions(item, pool, 'target') };
+      return { key: `${kind}-${item.id}`, kind, item, options: makeOptions(item, pool, 'target', preferred) };
     default:
       return { key: `${kind}-${item.id}`, kind, item };
   }
@@ -72,7 +71,7 @@ export function buildSession(lesson: Lesson, progress: LangProgress, pool: Vocab
     else if (st < 0.15) kind = (['mc', 'mcReverse', 'listen'] as const)[i % 3];
     else if (st < 0.45) kind = (['mcReverse', 'listen', 'write'] as const)[i % 3];
     else kind = (['write', 'listen', 'mcReverse', 'write'] as const)[i % 4];
-    const ex = itemExercise(kind, item, fullPool);
+    const ex = itemExercise(kind, item, fullPool, lesson.items);
     (kind === 'write' ? hard : easy).push(ex);
   });
 

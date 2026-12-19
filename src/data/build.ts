@@ -1,4 +1,4 @@
-import type { Lang, Lesson } from '../types';
+import type { Cefr, Lang, Lesson } from '../types';
 
 type RawItem = [target: string, de: string, note?: string];
 type RawSentence = [target: string, de: string];
@@ -12,9 +12,12 @@ export function lesson(
   icon: string,
   items: RawItem[],
   sentences: RawSentence[],
+  opts: { level?: Cefr; tip?: string } = {},
 ): Lesson {
   return {
     id,
+    level: opts.level ?? 'A1',
+    tip: opts.tip,
     title,
     subtitle,
     icon,

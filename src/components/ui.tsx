@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '../state/store';
 import { COURSES } from '../data';
 import { speak } from '../lib/speech';
@@ -131,7 +132,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Portal nach <body>: sonst bricht ein Eltern-Element mit backdrop-filter (z. B. die Kopfzeile) das „fixed“-Layout
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center" onClick={onClose}>
       <div
         className="pb-safe max-h-[92dvh] w-full max-w-lg animate-slideup overflow-y-auto rounded-t-[28px] border border-white/10 bg-ink-850 sm:rounded-[28px]"
@@ -145,7 +147,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         </div>
         <div className="p-5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

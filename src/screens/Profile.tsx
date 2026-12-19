@@ -26,13 +26,14 @@ function Toggle({ checked, onChange, label, desc }: { checked: boolean; onChange
 }
 
 export function Profile() {
-  const { state, updateSettings, replaceState, pushToast } = useStore();
+  const { state, updateSettings, replaceState, pushToast, markBackup } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [goalInput, setGoalInput] = useState(String(state.settings.dailyGoal));
   const streak = currentStreak(state);
   const s = state.stats;
   const accuracy = s.answers ? Math.round((s.correct / s.answers) * 100) : 0;
   const unlocked = ACHIEVEMENTS.filter((a) => state.achievements[a.id]).length;
+  const backupAge = state.lastBackupAt ? Math.floor((Date.now() - state.lastBackupAt) / 86_400_000) : null;
 
   const onImport = async (file?: File) => {
     if (!file) return;
@@ -51,8 +52,12 @@ export function Profile() {
   const onExport = async () => {
     // iOS: Teilen-Dialog (in Dateien sichern, AirDrop an den Mac …); sonst Download
     const isTouch = window.matchMedia('(pointer: coarse)').matches;
-    if (isTouch && (await shareBackup(state))) return;
+    if (isTouch && (await shareBackup(state))) {
+      markBackup();
+      return;
+    }
     exportBackup(state);
+    markBackup();
   };
 
   return (
@@ -218,6 +223,12 @@ export function Profile() {
         <div className="space-y-3 p-4">
           <p className="text-sm text-ink-400">
             Alles wird nur lokal auf diesem Gerät gespeichert. Exportiere regelmäßig ein Backup, z. B. per AirDrop vom iPhone auf den Mac, und importiere es dort.
+          </p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-500">
+            Letztes Backup:{' '}
+            <span className={backupAge === null || backupAge > 14 ? 'text-xp-soft' : 'text-go'}>
+              {backupAge === null ? 'noch nie' : backupAge === 0 ? 'heute' : backupAge === 1 ? 'gestern' : `vor ${backupAge} Tagen`}
+            </span>
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             <button className="btn-primary" onClick={onExport}>
