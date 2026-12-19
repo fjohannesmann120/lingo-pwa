@@ -3,11 +3,12 @@ import { useNav } from '../nav';
 import { COURSES } from '../data';
 import { levelInfo, rankFor, currentStreak, learnedCount, QUOTES, isSilent, silentLabel } from '../lib/gamification';
 import { dayKey } from '../lib/date';
-import { isDue, strength } from '../lib/srs';
 import { ProgressBar, SegmentBar, Pill } from '../components/ui';
 import { XpChart, YearDots } from '../components/Widgets';
 import { RoadmapStrip } from '../components/Roadmap';
-import { IconBolt, IconCards, IconChevronRight, IconFlame, IconQuote, IconTarget, IconTrend, IconTrendDown, IconHeadphonesOff } from '../components/Icons';
+import { IconBolt, IconCards, IconCheck, IconChevronRight, IconFlame, IconQuote, IconTarget, IconTrend, IconTrendDown, IconHeadphonesOff } from '../components/Icons';
+import { dailyPlan, type PlanStep } from '../lib/plan';
+import { usePlanActions } from '../components/StartGuard';
 import type { SkillKey } from '../types';
 
 const SKILLS: { key: SkillKey; label: string; color: string }[] = [
@@ -35,16 +36,6 @@ export function Home() {
   const hour = now.getHours();
   const goalStatus = goalPct >= 1 ? 'done' : hour >= 19 && goalPct < 0.5 ? 'off' : 'on';
 
-  const nextLesson =
-    course.lessons.find((l) => !(lp.lessons[l.id]?.completions)) ??
-    [...course.lessons].sort((a, b) => avgStrength(a.items.map((i) => i.id)) - avgStrength(b.items.map((i) => i.id)))[0];
-  function avgStrength(ids: string[]) {
-    return ids.reduce((s, id) => s + strength(lp.srs[id]), 0) / ids.length;
-  }
-  const nextPct = avgStrength(nextLesson.items.map((i) => i.id));
-  const dueIds = Object.entries(lp.srs).filter(([, c]) => isDue(c)).map(([id]) => id);
-  const learned = learnedCount(state, lang);
-  const totalItems = course.lessons.reduce((n, l) => n + l.items.length, 0) + lp.custom.length;
   const weekday = (now.getDay() + 6) % 7;
   const quote = QUOTES[(now.getDate() + 3) % QUOTES.length];
   const totalLearned = learnedCount(state, 'es') + learnedCount(state, 'ru');
@@ -180,39 +171,7 @@ export function Home() {
             </section>
           </div>
 
-          {/* Nächste Lektion */}
-          <button onClick={() => nav.open({ kind: 'lesson', lessonId: nextLesson.id })} className="widget group block w-full p-5 text-left transition active:scale-[0.99]">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="label mb-1">Weiterlernen</p>
-                <p className="text-[22px] font-bold leading-tight">{nextLesson.title}</p>
-                <p className="text-[15px] text-ink-300">{nextLesson.items.length} Wörter · {nextLesson.sentences.length} Sätze</p>
-              </div>
-              <Pill tone="sky">{Math.round(nextPct * 100)}% sicher</Pill>
-            </div>
-            <div className="mt-6">
-              <ProgressBar value={nextPct} height={5} />
-            </div>
-            <div className="mt-5 flex items-center justify-between">
-              <span className="flex items-center gap-2 text-[16px] font-bold"><IconTarget size={18} /> Lektion starten</span>
-              <IconChevronRight size={20} className="text-ink-400 transition group-hover:translate-x-1 group-hover:text-white" />
-            </div>
-          </button>
-
-          {/* Review */}
-          <button
-            onClick={() => (dueIds.length ? nav.open({ kind: 'flashcards', itemIds: dueIds, title: 'Smart Review' }) : nav.setTab('review'))}
-            className="card flex w-full items-center gap-4 p-4 text-left transition active:scale-[0.99]"
-          >
-            <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${dueIds.length ? 'bg-xp text-black' : 'bg-white/5 text-ink-300'}`}>
-              <IconCards size={22} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{dueIds.length ? `${dueIds.length} Karten fällig` : 'Alles wiederholt'}</span>
-              <span className="block text-sm text-ink-400">{learned} / {totalItems} Wörter gelernt</span>
-            </span>
-            <IconChevronRight size={18} className="text-ink-500" />
-          </button>
+          <PlanCard />
         </div>
       </div>
 
@@ -229,5 +188,95 @@ export function Home() {
         </section>
       </div>
     </div>
+  );
+}
+
+function PlanCard() {
+  const { state, lang } = useStore();
+  const plan = dailyPlan(state, lang);
+  const { startReview, startReinforce, startLesson, guardSheet } = usePlanActions();
+  const order: PlanStep[] = ['review', 'reinforce', 'new'];
+  const cur = plan.step;
+  const isDone = (s: PlanStep) => cur === 'done' || order.indexOf(s) < order.indexOf(cur as PlanStep);
+
+  const rows: { step: PlanStep; title: string; desc: string; icon: React.ReactNode; onClick: () => void; muted?: boolean }[] = [
+    {
+      step: 'review',
+      title: plan.due.length ? `Wiederholen · ${plan.due.length} fällig` : 'Wiederholen',
+      desc: plan.due.length ? 'Fällige Karten zuerst – kurz & wirksam' : 'Nichts fällig – stark!',
+      icon: <IconCards size={18} />,
+      onClick: startReview,
+    },
+    {
+      step: 'reinforce',
+      title: plan.open.length ? `Festigen · ${plan.open.length} wackelig` : 'Festigen',
+      desc: plan.reinforceIds.length >= 4
+        ? `${plan.reinforceIds.length} schwache Wörter aus ${plan.open.slice(0, 2).map((o) => o.lesson.title).join(', ')}${plan.open.length > 2 ? ' …' : ''}`
+        : plan.open.length
+          ? 'Für heute genug gefestigt – morgen weiter'
+          : 'Alle angefangenen Lektionen sitzen',
+      icon: <IconTarget size={18} />,
+      onClick: startReinforce,
+      muted: plan.reinforceIds.length < 4,
+    },
+    {
+      step: 'new',
+      title: plan.nextNew ? `Neu · ${plan.nextNew.title}` : 'Alle Lektionen gestartet',
+      desc: plan.nextNew
+        ? plan.gate
+          ? 'Erst Schritt 1–2, dann ist Platz für Neues'
+          : `${plan.nextNew.items.length} Wörter · ${plan.nextNew.sentences.length} Sätze`
+        : 'Jetzt alles auf „Sitzt“ bringen',
+      icon: <IconBolt size={18} />,
+      onClick: () => plan.nextNew && startLesson(plan.nextNew.id),
+      muted: !plan.nextNew,
+    },
+  ];
+
+  const primary = rows.find((r) => r.step === cur);
+  const solid = COURSES[lang].lessons.filter((l) => state.langs[lang].lessons[l.id]?.completions).length - plan.open.length;
+
+  return (
+    <section className="widget p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="label mb-1">Heute-Plan</p>
+          <p className="text-[22px] font-bold leading-tight">{cur === 'done' ? 'Alles erledigt' : primary?.title.split(' · ')[0]}</p>
+        </div>
+        <Pill tone={plan.open.length >= 3 ? 'xp' : 'go'}>{solid} sitzen · {plan.open.length} offen</Pill>
+      </div>
+      <div className="mt-4 space-y-1.5">
+        {rows.map((r, i) => {
+          const done = isDone(r.step);
+          const active = r.step === cur;
+          return (
+            <button
+              key={r.step}
+              onClick={r.onClick}
+              disabled={r.muted && !active}
+              className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${active ? 'bg-white/[0.06] ring-1 ring-xp/40' : 'hover:bg-white/[0.03]'} ${done || (r.muted && !active) ? 'opacity-55' : ''}`}
+            >
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${done ? 'bg-go/15 text-go' : active ? 'bg-xp text-black' : 'bg-white/5 text-ink-300'}`}>
+                {done ? <IconCheck size={16} /> : r.icon}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold"><span className="font-mono text-[11px] text-ink-500">{i + 1} </span>{r.title}</span>
+                <span className="block truncate text-[12px] text-ink-400">{r.desc}</span>
+              </span>
+              {active && <IconChevronRight size={18} className="text-ink-300" />}
+            </button>
+          );
+        })}
+      </div>
+      {primary && cur !== 'done' && (
+        <button className="btn-xp mt-4 w-full" onClick={primary.onClick}>
+          {cur === 'review' ? 'Jetzt wiederholen' : cur === 'reinforce' ? 'Jetzt festigen' : 'Lektion starten'}
+        </button>
+      )}
+      <p className="mt-3 text-center font-mono text-[11px] text-ink-500">
+        {learnedCount(state, lang)} / {COURSES[lang].lessons.reduce((n, l) => n + l.items.length, 0) + state.langs[lang].custom.length} Wörter gelernt
+      </p>
+      {guardSheet}
+    </section>
   );
 }

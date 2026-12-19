@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useStore } from '../state/store';
 import { useNav } from '../nav';
 import { COURSES, customLesson } from '../data';
-import { strength, isLearned } from '../lib/srs';
+import { dailyPlan, lessonMastery, STATUS_LABEL, MAX_OPEN } from '../lib/plan';
+import { usePlanActions } from '../components/StartGuard';
 import { roadmap, currentLevel } from '../lib/cefr';
 import { ProgressBar, Pill, SectionHeader, Sheet, SpeakButtons, TargetText } from '../components/ui';
 import { ProgressRing } from '../components/Roadmap';
@@ -21,17 +22,18 @@ export function Learn() {
   const lp = state.langs[lang];
   const levels = roadmap(state, lang);
   const cur = currentLevel(state, lang);
+  const plan = dailyPlan(state, lang);
+  const { startReview, startReinforce, startLesson, guardSheet } = usePlanActions();
   const totalWords = course.lessons.reduce((n, l) => n + l.items.length, 0);
   const totalSent = course.lessons.reduce((n, l) => n + l.sentences.length, 0);
 
   const LessonRow = ({ l, idx }: { l: Lesson; idx: number }) => {
     const prog = lp.lessons[l.id];
-    const str = l.items.length ? l.items.reduce((s, i) => s + strength(lp.srs[i.id]), 0) / l.items.length : 0;
-    const learned = l.items.filter((i) => isLearned(lp.srs[i.id])).length;
+    const m = lessonMastery(lp, l);
     const st = stars(prog?.bestScore ?? 0);
     return (
       <div className="group flex w-full items-center gap-4 px-4 py-4 transition hover:bg-white/[0.02]">
-        <button onClick={() => nav.open({ kind: 'lesson', lessonId: l.id })} className="flex min-w-0 flex-1 items-center gap-4 text-left active:opacity-80">
+        <button onClick={() => startLesson(l.id)} className="flex min-w-0 flex-1 items-center gap-4 text-left active:opacity-80">
           <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/10 bg-gradient-to-br from-ink-700 to-ink-850 text-[22px] text-ink-100">
             {l.icon}
             <span className="absolute -left-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-md bg-black px-1 font-mono text-[10px] text-ink-400 ring-1 ring-white/10">{idx + 1}</span>
@@ -39,12 +41,16 @@ export function Learn() {
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
               <span className="truncate text-[17px] font-semibold">{l.title}</span>
-              {prog?.completions ? <span className="text-[10px] text-go">●</span> : null}
+              {m.status !== 'new' && (
+                <span className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${m.status === 'solid' ? 'bg-go/15 text-go' : 'bg-xp/15 text-xp-soft'}`}>
+                  {STATUS_LABEL[m.status]}
+                </span>
+              )}
             </span>
             <span className="block truncate text-[13px] text-ink-400">{l.subtitle}</span>
             <span className="mt-2 flex items-center gap-3">
-              <span className="flex-1"><ProgressBar value={str} height={4} glow={false} /></span>
-              <span className="font-mono text-[10px] text-ink-500">{learned}/{l.items.length}</span>
+              <span className="flex-1"><ProgressBar value={m.score} height={4} glow={false} /></span>
+              <span className="font-mono text-[10px] text-ink-500">{Math.round(m.score * 100)}%</span>
             </span>
           </span>
         </button>
@@ -75,6 +81,20 @@ export function Learn() {
           {course.lessons.length} Lektionen · {totalWords} Vokabeln · {totalSent} Sätze
         </p>
       </div>
+
+      {plan.gate ? (
+        <div className="rounded-2xl border border-xp/25 bg-xp/[0.07] p-4">
+          <p className="label mb-1 !text-xp-soft">Empfehlung · {plan.gate.title}</p>
+          <p className="text-sm leading-relaxed text-ink-200">{plan.gate.reason}</p>
+          <button className="btn-xp mt-3 w-full !py-2.5" onClick={plan.gate.action === 'review' ? startReview : startReinforce}>
+            {plan.gate.action === 'review' ? `${plan.due.length} Karten wiederholen` : 'Schwächste Wörter festigen'}
+          </button>
+        </div>
+      ) : (
+        <p className="rounded-2xl border border-white/[0.06] px-4 py-3 text-[13px] text-ink-400">
+          <b className="text-ink-200">So lernst du nachhaltig:</b> Eine Lektion „sitzt“, wenn du ihre Wörter an mehreren Tagen richtig hattest. Halte höchstens {MAX_OPEN} Lektionen gleichzeitig „wackelig“ – sonst empfiehlt LINGO erst Wiederholen &amp; Festigen.
+        </p>
+      )}
 
       {lang === 'ru' && (
         <button onClick={() => nav.open({ kind: 'cyrillic' })} className="widget dot-grid group relative block w-full overflow-hidden p-5 text-left">
@@ -134,6 +154,7 @@ export function Learn() {
         Aktuelles Ziel: {cur.level.id} {cur.level.name} zu 85 % sichern. Neue Stufen erscheinen hier automatisch mit Updates.
       </p>
 
+      {guardSheet}
       <Sheet open={!!tipFor} onClose={() => setTipFor(null)} title={tipFor ? `${tipFor.level} · ${tipFor.title}` : ''}>
         {tipFor && (
           <div className="space-y-4">
@@ -159,7 +180,7 @@ export function Learn() {
               onClick={() => {
                 const id = tipFor.id;
                 setTipFor(null);
-                nav.open({ kind: 'lesson', lessonId: id });
+                startLesson(id);
               }}
             >
               Lektion starten

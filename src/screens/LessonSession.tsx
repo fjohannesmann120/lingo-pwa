@@ -5,6 +5,7 @@ import { COURSES, allItems, findLesson } from '../data';
 import { buildSession, shuffle } from '../lib/exercises';
 import { BASE_XP, comboMultiplier, isSilent } from '../lib/gamification';
 import { itemExercise } from '../lib/exercises';
+import { lessonMastery } from '../lib/plan';
 import { sfx } from '../lib/sound';
 import { fireConfetti } from '../components/Confetti';
 import { ProgressBar, TargetText } from '../components/ui';
@@ -34,7 +35,9 @@ export function LessonSession({ lessonId, mixed }: Props) {
     let l: Lesson | undefined;
     if (mixed) {
       const set = new Set(mixed.itemIds);
-      const sentences = shuffle(COURSES[lang].lessons.flatMap((x) => x.sentences)).slice(0, 2);
+      // Sätze nur aus den Lektionen der geübten Wörter (keine unbekannten Vokabeln)
+      const from = new Set(mixed.itemIds.map((id) => id.split('.')[1]));
+      const sentences = shuffle(COURSES[lang].lessons.filter((x) => from.has(x.id)).flatMap((x) => x.sentences)).slice(0, 2);
       l = { id: 'mixed', level: 'A1', title: mixed.title, subtitle: '', icon: '↻', items: pool.filter((i) => set.has(i.id)), sentences };
     } else {
       l = findLesson(lang, lessonId!, lp.custom);
@@ -196,6 +199,19 @@ export function LessonSession({ lessonId, mixed }: Props) {
               ))}
             </div>
           )}
+          {!mixed && lesson.items.length > 0 && (() => {
+            const m = lessonMastery(lp, lesson);
+            return (
+              <div className={`mt-6 w-full max-w-sm rounded-2xl border p-4 text-left ${m.status === 'solid' ? 'border-go/30 bg-go/[0.06]' : 'border-xp/25 bg-xp/[0.06]'}`}>
+                <p className="label mb-1.5">{m.status === 'solid' ? 'Lektion sitzt' : `Noch wackelig · ${Math.round(m.score * 100)}% sicher`}</p>
+                <p className="text-[14px] leading-relaxed text-ink-200">
+                  {m.status === 'solid'
+                    ? 'Super – diese Wörter sitzen. Sie kommen ab und zu im Review, damit es so bleibt.'
+                    : 'Damit die Wörter hängen bleiben: in den nächsten Tagen wiederholen. Der Heute-Plan sagt dir, wann – Wiederholen geht vor Neues.'}
+                </p>
+              </div>
+            );
+          })()}
           {lesson.tip && (
             <div className="mt-6 w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
               <p className="label mb-1.5">Merke</p>
