@@ -69,6 +69,8 @@ export interface LangProgress {
   srs: Record<string, SrsCard>;
   custom: VocabItem[];
   skills: Record<SkillKey, number>;
+  /** gelöschte eigene Wörter (damit die Löschung auch beim Sync auf anderen Geräten ankommt) */
+  deleted?: string[];
 }
 
 export interface Settings {
@@ -80,6 +82,8 @@ export interface Settings {
   slowRate: number;
   /** iOS: Ton auch bei aktiviertem Stumm-Schalter */
   ignoreMute: boolean;
+  /** Leise-Modus aktiv bis (ms-Timestamp), 0 = aus */
+  silentUntil: number;
 }
 
 export interface Stats {

@@ -58,7 +58,7 @@ export function SpeakButtons({ text, lang, size = 'md', showSlow = true, classNa
         aria-label="Vorlesen"
         onClick={(e) => {
           e.stopPropagation();
-          speak(text, code);
+          speak(text, code, { force: true });
         }}
         className={`${dim} grid place-items-center rounded-full border border-white/10 bg-white/[0.05] text-ink-100 transition hover:bg-white/10 active:scale-90`}
       >
@@ -70,7 +70,7 @@ export function SpeakButtons({ text, lang, size = 'md', showSlow = true, classNa
           aria-label="Langsam vorlesen"
           onClick={(e) => {
             e.stopPropagation();
-            speak(text, code, { slow: true, slowRate: state.settings.slowRate });
+            speak(text, code, { slow: true, slowRate: state.settings.slowRate, force: true });
           }}
           className={`${dim} grid place-items-center rounded-full border border-white/10 bg-white/[0.02] text-ink-400 transition hover:text-ink-100 active:scale-90`}
         >

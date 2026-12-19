@@ -1,13 +1,13 @@
 import { useStore } from '../state/store';
 import { useNav } from '../nav';
 import { COURSES } from '../data';
-import { levelInfo, rankFor, currentStreak, learnedCount, QUOTES } from '../lib/gamification';
+import { levelInfo, rankFor, currentStreak, learnedCount, QUOTES, isSilent, silentLabel } from '../lib/gamification';
 import { dayKey } from '../lib/date';
 import { isDue, strength } from '../lib/srs';
 import { ProgressBar, SegmentBar, Pill } from '../components/ui';
 import { XpChart, YearDots } from '../components/Widgets';
 import { RoadmapStrip } from '../components/Roadmap';
-import { IconBolt, IconCards, IconChevronRight, IconFlame, IconQuote, IconTarget, IconTrend, IconTrendDown } from '../components/Icons';
+import { IconBolt, IconCards, IconChevronRight, IconFlame, IconQuote, IconTarget, IconTrend, IconTrendDown, IconHeadphonesOff } from '../components/Icons';
 import type { SkillKey } from '../types';
 
 const SKILLS: { key: SkillKey; label: string; color: string }[] = [
@@ -21,7 +21,7 @@ const SKILLS: { key: SkillKey; label: string; color: string }[] = [
 const skillLevel = (n: number) => Math.floor(Math.sqrt(n / 3));
 
 export function Home() {
-  const { state, lang } = useStore();
+  const { state, lang, updateSettings, sync } = useStore();
   const nav = useNav();
   const course = COURSES[lang];
   const lp = state.langs[lang];
@@ -49,17 +49,28 @@ export function Home() {
   const quote = QUOTES[(now.getDate() + 3) % QUOTES.length];
   const totalLearned = learnedCount(state, 'es') + learnedCount(state, 'ru');
   const backupDays = state.lastBackupAt ? (Date.now() - state.lastBackupAt) / 86_400_000 : Infinity;
-  const needsBackup = totalLearned >= 20 && backupDays > 14;
+  const needsBackup = !sync.connected && totalLearned >= 20 && backupDays > 14;
 
   return (
     <div className="space-y-4 lg:space-y-5">
+      {isSilent(state) && (
+        <div className="flex items-center gap-3 rounded-2xl border border-sky/25 bg-sky/[0.08] px-4 py-3">
+          <IconHeadphonesOff size={18} className="text-sky-glow" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Leise-Modus aktiv</span>
+            <span className="block text-xs text-ink-400">{silentLabel(state)} · keine Hörübungen</span>
+          </span>
+          <button className="chip" onClick={() => updateSettings({ silentUntil: 0 })}>Aus</button>
+        </div>
+      )}
+
       {needsBackup && (
         <button onClick={() => nav.setTab('profile')} className="flex w-full items-center gap-3 rounded-2xl border border-xp/25 bg-xp/[0.07] px-4 py-3 text-left">
           <span className="text-lg">⤓</span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold">Sichere deinen Fortschritt</span>
             <span className="block text-xs text-ink-400">
-              {state.lastBackupAt ? `Letztes Backup vor ${Math.floor(backupDays)} Tagen` : 'Noch kein Backup'} · {totalLearned} Wörter gelernt
+              {state.lastBackupAt ? `Letztes Backup vor ${Math.floor(backupDays)} Tagen` : 'Noch kein Backup'} · {totalLearned} Wörter gelernt · Tipp: Cloud-Sync einrichten
             </span>
           </span>
           <IconChevronRight size={16} className="text-ink-500" />

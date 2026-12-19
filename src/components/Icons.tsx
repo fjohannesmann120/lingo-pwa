@@ -176,6 +176,21 @@ export const IconBackspace = (p: P) => (
     <path d="M17 9l-6 6M11 9l6 6" />
   </Base>
 );
+export const IconHeadphones = (p: P) => (
+  <Base {...p}>
+    <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+    <rect x="3" y="14" width="4" height="6" rx="1.5" />
+    <rect x="17" y="14" width="4" height="6" rx="1.5" />
+  </Base>
+);
+export const IconHeadphonesOff = (p: P) => (
+  <Base {...p}>
+    <path d="M4 15v-3a8 8 0 0 1 12.5-6.6M20 12v3" />
+    <rect x="3" y="14" width="4" height="6" rx="1.5" />
+    <rect x="17" y="14" width="4" height="6" rx="1.5" />
+    <path d="M3 3l18 18" />
+  </Base>
+);
 export const IconQuote = (p: P) => (
   <Base {...p} fill="currentColor" stroke="none">
     <path d="M4 18v-5c0-4 2-6.5 5.5-7.5l.7 1.6C8 8 7.2 9.4 7 11h3v7zm10 0v-5c0-4 2-6.5 5.5-7.5l.7 1.6C18 8 17.2 9.4 17 11h3v7z" />

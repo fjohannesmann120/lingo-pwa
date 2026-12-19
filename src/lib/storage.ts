@@ -14,7 +14,7 @@ export function defaultState(): AppState {
   return {
     version: 1,
     activeLang: 'es',
-    settings: { dailyGoal: 50, sound: true, translit: true, confetti: true, autoSpeak: true, slowRate: 0.55, ignoreMute: true },
+    settings: { dailyGoal: 50, sound: true, translit: true, confetti: true, autoSpeak: true, slowRate: 0.55, ignoreMute: true, silentUntil: 0 },
     langs: { es: emptyLang(), ru: emptyLang() },
     streak: { current: 0, longest: 0, lastDate: null },
     activity: {},

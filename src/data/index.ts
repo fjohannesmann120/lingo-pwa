@@ -1,4 +1,5 @@
 import type { Course, Lang, Lesson, VocabItem } from '../types';
+import { normalize, stripAccents } from '../lib/answer';
 import { spanish } from './es';
 import { russian } from './ru';
 import { SPANISH_A1, SPANISH_BASE_TIPS } from './es-a1';
@@ -50,4 +51,16 @@ export function allItems(lang: Lang, custom: VocabItem[] = []): VocabItem[] {
 export function findLesson(lang: Lang, id: string, custom: VocabItem[]): Lesson | undefined {
   if (id === CUSTOM_LESSON_ID) return customLesson(lang, custom);
   return COURSES[lang].lessons.find((l) => l.id === id);
+}
+
+const ARTICLES = /^(el|la|los|las|un|una|unos|unas|lo)\s+/;
+const key = (s: string) => stripAccents(normalize(s)).replace(ARTICLES, '');
+
+/** Findet ein Lektionswort, das dem eingegebenen Wort entspricht (ohne Artikel/Akzente/Satzzeichen). */
+export function findCourseMatch(lang: Lang, target: string): { item: VocabItem; lesson: Lesson } | null {
+  const k = key(target);
+  if (!k) return null;
+  for (const lesson of COURSES[lang].lessons)
+    for (const item of lesson.items) if (key(item.target) === k) return { item, lesson };
+  return null;
 }

@@ -5,6 +5,20 @@ import { newCard, review } from '../lib/srs';
 import { dayKey, daysBetween } from '../lib/date';
 import { levelInfo, newlyUnlocked, type Achievement } from '../lib/gamification';
 import { setIgnoreMuteSwitch, setSoundEnabled, sfx } from '../lib/sound';
+import { setSpeechSilent } from '../lib/speech';
+import { connectSync, disconnectSync, loadSyncConfig, mergeStates, syncNow as runSync } from '../lib/sync';
+
+export interface SyncStatus {
+  connected: boolean;
+  login: string | null;
+  lastSync: number | null;
+  busy: boolean;
+  error: string | null;
+}
+
+/** Nur die Lerndaten – Einstellungen sind gerätespezifisch. */
+const syncFingerprint = (s: AppState) => JSON.stringify([s.langs, s.streak, s.activity, s.achievements, s.stats]);
+
 
 export interface Toast {
   id: number;
@@ -43,6 +57,12 @@ interface Store {
   removeCustom: (lang: Lang, id: string) => void;
   replaceState: (s: AppState) => void;
   markBackup: () => void;
+  /** Lektionswort sofort zur Wiederholung fällig machen */
+  markDue: (lang: Lang, itemId: string) => void;
+  sync: SyncStatus;
+  syncNow: () => Promise<void>;
+  connectCloud: (token: string) => Promise<void>;
+  disconnectCloud: () => void;
   toasts: Toast[];
   pushToast: (t: Omit<Toast, 'id'>) => void;
   dismissToast: (id: number) => void;
@@ -90,7 +110,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  useEffect(() => setSoundEnabled(state.settings.sound), [state.settings.sound]);
+  // Leise-Modus: Effekte & automatisches Vorlesen aus; läuft zur eingestellten Zeit von selbst ab
+  const silentUntil = state.settings.silentUntil;
+  const [, forceTick] = useState(0);
+  const silentNow = silentUntil > Date.now();
+  useEffect(() => {
+    setSoundEnabled(state.settings.sound && !silentNow);
+    setSpeechSilent(silentNow);
+    if (!silentNow) return;
+    const ms = Math.min(silentUntil - Date.now(), 2 ** 31 - 1);
+    const t = setTimeout(() => forceTick((n) => n + 1), ms + 50);
+    return () => clearTimeout(t);
+  }, [state.settings.sound, silentUntil, silentNow]);
   useEffect(() => setIgnoreMuteSwitch(state.settings.ignoreMute), [state.settings.ignoreMute]);
 
   const mutate = useCallback((fn: (d: AppState) => void) => {
@@ -99,6 +130,73 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     stateRef.current = d;
     setState(d);
     return d;
+  }, []);
+
+  // ── Cloud-Sync (privates GitHub-Gist) ──
+  const syncStatusFromCfg = (): SyncStatus => {
+    const c = loadSyncConfig();
+    return { connected: !!c, login: c?.login ?? null, lastSync: c?.lastSync ?? null, busy: false, error: null };
+  };
+  const [sync, setSync] = useState<SyncStatus>(syncStatusFromCfg);
+  const syncing = useRef(false);
+  const lastSynced = useRef<string | null>(null);
+
+  const syncNow = useCallback(async () => {
+    if (syncing.current || !loadSyncConfig() || !navigator.onLine) return;
+    syncing.current = true;
+    setSync((s) => ({ ...s, busy: true }));
+    try {
+      const merged = await runSync(stateRef.current);
+      // Änderungen, die während des Hochladens passiert sind, nicht verlieren
+      const next = mergeStates(stateRef.current, merged);
+      lastSynced.current = syncFingerprint(next);
+      if (syncFingerprint(next) !== syncFingerprint(stateRef.current)) {
+        stateRef.current = next;
+        setState(next);
+      }
+      setSync({ ...syncStatusFromCfg(), error: null });
+    } catch (e) {
+      setSync((s) => ({ ...s, busy: false, error: e instanceof Error ? e.message : 'Sync fehlgeschlagen' }));
+    } finally {
+      syncing.current = false;
+    }
+  }, []);
+
+  // beim Start, beim Zurückkehren in die App und kurz nach jeder Änderung
+  useEffect(() => {
+    void syncNow();
+    const onVis = () => document.visibilityState === 'visible' && void syncNow();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('online', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', onVis);
+    };
+  }, [syncNow]);
+  useEffect(() => {
+    if (!sync.connected || syncFingerprint(state) === lastSynced.current) return;
+    const t = setTimeout(() => void syncNow(), 5000);
+    return () => clearTimeout(t);
+  }, [state, sync.connected, syncNow]);
+
+  const connectCloud = useCallback(
+    async (token: string) => {
+      setSync((s) => ({ ...s, busy: true, error: null }));
+      try {
+        await connectSync(token, stateRef.current);
+      } catch (e) {
+        setSync((s) => ({ ...s, busy: false, error: e instanceof Error ? e.message : 'Verbindung fehlgeschlagen' }));
+        throw e;
+      }
+      setSync(syncStatusFromCfg());
+      await syncNow();
+    },
+    [syncNow],
+  );
+  const disconnectCloud = useCallback(() => {
+    disconnectSync();
+    lastSynced.current = null;
+    setSync(syncStatusFromCfg());
   }, []);
 
   const pushToast = useCallback((t: Omit<Toast, 'id'>) => {
@@ -184,14 +282,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         mutate((d) => {
           d.langs[lang].custom = d.langs[lang].custom.filter((c) => c.id !== id);
           delete d.langs[lang].srs[id];
+          d.langs[lang].deleted = [...(d.langs[lang].deleted ?? []), id];
         }),
       replaceState: (s) => mutate((d) => void Object.assign(d, s)),
       markBackup: () => mutate((d) => void (d.lastBackupAt = Date.now())),
+      markDue: (lang, itemId) =>
+        mutate((d) => {
+          const c = d.langs[lang].srs[itemId];
+          d.langs[lang].srs[itemId] = c ? { ...c, due: Date.now() } : newCard();
+        }),
+      sync,
+      syncNow,
+      connectCloud,
+      disconnectCloud,
       toasts,
       pushToast,
       dismissToast,
     }),
-    [state, toasts, mutate, commitSession, pushToast, dismissToast, unlock],
+    [state, toasts, mutate, commitSession, pushToast, dismissToast, unlock, sync, syncNow, connectCloud, disconnectCloud],
   );
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

@@ -8,7 +8,7 @@ import { SpeakButtons, TargetText } from '../../components/ui';
 import { IconSpeaker } from '../../components/Icons';
 
 /** Deckt mc (Ziel→DE), mcReverse (DE→Ziel) und listen (Audio→DE) ab. */
-export function MultipleChoice({ ex, lang, locked, onResult }: ExerciseProps) {
+export function MultipleChoice({ ex, lang, locked, onResult, onCantListen }: ExerciseProps) {
   const { state } = useStore();
   const [picked, setPicked] = useState<string | null>(null);
   const item = ex.item!;
@@ -51,7 +51,7 @@ export function MultipleChoice({ ex, lang, locked, onResult }: ExerciseProps) {
       {ex.kind === 'listen' ? (
         <div className="mb-8 flex items-center gap-4">
           <button
-            onClick={() => speak(item.target, code)}
+            onClick={() => speak(item.target, code, { force: true })}
             className="grid h-24 w-24 place-items-center rounded-[28px] bg-sky text-white shadow-glow transition active:scale-95"
             aria-label="Nochmal abspielen"
           >
@@ -60,6 +60,11 @@ export function MultipleChoice({ ex, lang, locked, onResult }: ExerciseProps) {
           <div>
             <SpeakButtons text={item.target} lang={lang} size="md" />
             <p className="mt-2 text-sm text-ink-400">Tippe zum Wiederholen</p>
+            {onCantListen && !picked && (
+              <button onClick={onCantListen} className="mt-2 font-mono text-[11px] uppercase tracking-[0.14em] text-sky-glow underline-offset-4 hover:underline">
+                Kann gerade nicht hören
+              </button>
+            )}
           </div>
         </div>
       ) : ex.kind === 'mc' ? (

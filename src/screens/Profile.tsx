@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { COURSES } from '../data';
-import { ACHIEVEMENTS, currentStreak, levelInfo, rankFor, totalXp, learnedCount } from '../lib/gamification';
+import { ACHIEVEMENTS, currentStreak, levelInfo, rankFor, totalXp, learnedCount, isSilent, silentLabel, SILENT_FOREVER } from '../lib/gamification';
 import { exportBackup, readBackup, shareBackup, defaultState } from '../lib/storage';
 import { speak, speechSupported, hasVoiceFor, voicesFor, unlockSpeech } from '../lib/speech';
 import { sfx, unlockAudio, audioState, audioSessionSupported } from '../lib/sound';
@@ -25,8 +25,111 @@ function Toggle({ checked, onChange, label, desc }: { checked: boolean; onChange
   );
 }
 
+const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=LINGO%20Sync';
+
+function ago(ts: number) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return 'gerade eben';
+  if (m < 60) return `vor ${m} Min.`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `vor ${h} Std.`;
+  return new Date(ts).toLocaleDateString('de-DE');
+}
+
+function CloudSync() {
+  const { sync, syncNow, connectCloud, disconnectCloud, pushToast } = useStore();
+  const [token, setToken] = useState('');
+  const [open, setOpen] = useState(false);
+
+  if (sync.connected) {
+    return (
+      <div className="space-y-3 rounded-2xl border border-go/30 bg-go/5 p-4">
+        <div className="flex items-center gap-2">
+          <span className={`h-2 w-2 rounded-full ${sync.error ? 'bg-bad' : 'bg-go'} ${sync.busy ? 'animate-pulse' : ''}`} />
+          <span className="label-strong">Cloud-Sync aktiv</span>
+          <span className="ml-auto font-mono text-[11px] text-ink-500">@{sync.login}</span>
+        </div>
+        <p className="text-sm text-ink-400">
+          Dein Lernstand wird automatisch in einem privaten GitHub-Gist gespeichert – beim Öffnen der App und nach jeder Übung. Auf anderen Geräten einfach denselben Token eintragen.
+        </p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-500">
+          Zuletzt: <span className="text-go">{sync.busy ? 'synchronisiere …' : sync.lastSync ? ago(sync.lastSync) : 'noch nie'}</span>
+        </p>
+        {sync.error && <p className="text-sm text-bad">{sync.error}</p>}
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn-ghost" disabled={sync.busy} onClick={() => void syncNow()}>
+            Jetzt synchronisieren
+          </button>
+          <button
+            className="btn-ghost text-ink-400"
+            onClick={() => {
+              if (confirm('Cloud-Sync auf diesem Gerät trennen? Dein Lernstand bleibt hier und im Gist erhalten.')) disconnectCloud();
+            }}
+          >
+            Trennen
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-ink-700 p-4">
+      <div className="flex items-center gap-2">
+        <span className="h-2 w-2 rounded-full bg-ink-500" />
+        <span className="label-strong">Cloud-Sync (GitHub)</span>
+      </div>
+      <p className="text-sm text-ink-400">
+        Automatisch sichern & zwischen iPhone, iPad und Mac abgleichen – ohne Export/Import. Gespeichert wird in einem privaten Gist in deinem GitHub-Konto.
+      </p>
+      {!open ? (
+        <button className="btn-primary w-full" onClick={() => setOpen(true)}>
+          Einrichten
+        </button>
+      ) : (
+        <div className="space-y-3">
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-300">
+            <li>
+              <a className="text-glow underline" href={TOKEN_URL} target="_blank" rel="noreferrer">
+                Token bei GitHub erstellen
+              </a>{' '}
+              (Haken nur bei <span className="font-mono">gist</span>, Ablauf z. B. „No expiration“).
+            </li>
+            <li>Token kopieren und hier einfügen.</li>
+          </ol>
+          <input
+            type="password"
+            autoComplete="off"
+            className="input w-full font-mono"
+            placeholder="ghp_… oder github_pat_…"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+          />
+          {sync.error && <p className="text-sm text-bad">{sync.error}</p>}
+          <button
+            className="btn-primary w-full"
+            disabled={sync.busy || token.trim().length < 20}
+            onClick={async () => {
+              try {
+                await connectCloud(token);
+                setToken('');
+                pushToast({ title: 'Cloud-Sync verbunden', desc: 'Dein Lernstand wird ab jetzt automatisch gesichert.', icon: '↻', tone: 'info' });
+              } catch {
+                /* Fehler wird angezeigt */
+              }
+            }}
+          >
+            {sync.busy ? 'Verbinde …' : 'Verbinden'}
+          </button>
+          <p className="text-[12px] text-ink-500">Der Token bleibt nur auf diesem Gerät und ist in keinem Backup enthalten. Er kann nur Gists lesen/schreiben.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Profile() {
-  const { state, updateSettings, replaceState, pushToast, markBackup } = useStore();
+  const { state, updateSettings, replaceState, pushToast, markBackup, sync, disconnectCloud } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [goalInput, setGoalInput] = useState(String(state.settings.dailyGoal));
   const streak = currentStreak(state);
@@ -175,6 +278,12 @@ export function Profile() {
           </div>
         </div>
         <div className="divide-y divide-white/[0.05] border-t border-white/[0.05]">
+          <Toggle
+            checked={isSilent(state)}
+            onChange={(v) => updateSettings({ silentUntil: v ? SILENT_FOREVER : 0 })}
+            label="Leise-Modus (Bus, Bahn …)"
+            desc={isSilent(state) ? `Aktiv ${silentLabel(state)} – keine Hörübungen, kein automatisches Vorlesen` : 'Keine Hörübungen und kein Ton – 🔊 funktioniert weiter auf Tipp'}
+          />
           <Toggle checked={state.settings.sound} onChange={(v) => { updateSettings({ sound: v }); if (v) setTimeout(() => sfx.correct(), 50); }} label="Sound-Effekte" desc="Dezente Töne über die Web Audio API" />
           <Toggle
             checked={state.settings.ignoreMute}
@@ -201,8 +310,8 @@ export function Profile() {
               className="mt-3 w-full accent-[#f59a2b]"
             />
             <div className="mt-2 flex gap-2">
-              <button className="chip" onClick={() => speak('Hola, ¿qué tal?', 'es-ES', { slow: true, slowRate: state.settings.slowRate })}>🇪🇸 Test</button>
-              <button className="chip" onClick={() => speak('Привет, как дела?', 'ru-RU', { slow: true, slowRate: state.settings.slowRate })}>🇷🇺 Test</button>
+              <button className="chip" onClick={() => speak('Hola, ¿qué tal?', 'es-ES', { slow: true, slowRate: state.settings.slowRate, force: true })}>🇪🇸 Test</button>
+              <button className="chip" onClick={() => speak('Привет, как дела?', 'ru-RU', { slow: true, slowRate: state.settings.slowRate, force: true })}>🇷🇺 Test</button>
             </div>
             {speechSupported() ? (
               (!hasVoiceFor('es-ES') || !hasVoiceFor('ru-RU')) && (
@@ -221,8 +330,11 @@ export function Profile() {
       <section className="card overflow-hidden">
         <SectionHeader icon={<IconDownload size={18} />} title="Backup & Sync" />
         <div className="space-y-3 p-4">
-          <p className="text-sm text-ink-400">
-            Alles wird nur lokal auf diesem Gerät gespeichert. Exportiere regelmäßig ein Backup, z. B. per AirDrop vom iPhone auf den Mac, und importiere es dort.
+          <CloudSync />
+          <p className="pt-1 text-sm text-ink-400">
+            {sync.connected
+              ? 'Zusätzlich kannst du jederzeit eine Backup-Datei exportieren – nötig ist das mit Cloud-Sync aber nicht.'
+              : 'Ohne Cloud-Sync liegt alles nur auf diesem Gerät. Exportiere dann regelmäßig ein Backup, z. B. per AirDrop vom iPhone auf den Mac, und importiere es dort.'}
           </p>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-500">
             Letztes Backup:{' '}
@@ -243,6 +355,7 @@ export function Profile() {
             className="w-full pt-2 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-ink-500 hover:text-bad"
             onClick={() => {
               if (confirm('Wirklich ALLE Fortschritte löschen? Das kann nicht rückgängig gemacht werden.') && confirm('Letzte Chance: Hast du ein Backup?')) {
+                if (sync.connected) disconnectCloud(); // sonst käme der alte Stand aus der Cloud zurück
                 replaceState(defaultState());
                 pushToast({ title: 'Zurückgesetzt', desc: 'Neustart. Viel Erfolg!', icon: '↺', tone: 'info' });
               }
@@ -268,8 +381,8 @@ function SoundTest() {
     unlockAudio();
     unlockSpeech();
     sfx.complete();
-    setTimeout(() => speak('Hola, ¿qué tal?', 'es-ES'), 700);
-    setTimeout(() => speak('Привет, как дела?', 'ru-RU'), 2400);
+    setTimeout(() => speak('Hola, ¿qué tal?', 'es-ES', { force: true }), 700);
+    setTimeout(() => speak('Привет, как дела?', 'ru-RU', { force: true }), 2400);
     setTimeout(() => {
       const es = voicesFor('es-ES');
       const ru = voicesFor('ru-RU');

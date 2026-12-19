@@ -108,3 +108,12 @@ export const QUOTES = [
   ['KLEINE SCHRITTE.', 'GROSSE SPRACHEN.'],
   ['PLANEN. ÜBEN.', 'SPRECHEN.'],
 ];
+
+// ───────────── Leise-Modus ─────────────
+export const SILENT_FOREVER = 8.64e15; // „bis ich es ausschalte“
+export const isSilent = (s: AppState) => s.settings.silentUntil > Date.now();
+export function silentLabel(s: AppState): string {
+  const u = s.settings.silentUntil;
+  if (u >= SILENT_FOREVER) return 'bis du ihn ausschaltest';
+  return `bis ${new Date(u).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+}

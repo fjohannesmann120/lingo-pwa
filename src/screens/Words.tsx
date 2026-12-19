@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../state/store';
-import { COURSES } from '../data';
+import { COURSES, findCourseMatch } from '../data';
 import { strength } from '../lib/srs';
 import { translitRu } from '../lib/translit';
 import { SectionHeader, Sheet, SpeakButtons, TargetText } from '../components/ui';
@@ -31,6 +31,7 @@ export function Words() {
       <div className="min-w-0 flex-1">
         <TargetText text={item.target} lang={lang} className="font-semibold" />
         <p className="truncate text-sm text-ink-400">{item.de}{item.note ? <span className="text-ink-500"> · {item.note}</span> : null}</p>
+        {item.custom && dupOf(item) && <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-xp-soft">Auch in Lektion „{dupOf(item)}“</p>}
       </div>
       <SpeakButtons text={item.target} lang={lang} size="sm" />
       {onDelete && (
@@ -42,6 +43,7 @@ export function Words() {
   );
 
   const custom = lp.custom.filter(match);
+  const dupOf = (i: VocabItem) => findCourseMatch(lang, i.target)?.lesson.title;
 
   return (
     <div className="space-y-4">
@@ -123,7 +125,7 @@ export function Words() {
 }
 
 function AddWordSheet({ open, onClose, onSave }: { open: boolean; onClose: () => void; onSave: (i: { target: string; de: string; note?: string }) => void }) {
-  const { lang } = useStore();
+  const { lang, markDue, pushToast } = useStore();
   const [target, setTarget] = useState('');
   const [de, setDe] = useState('');
   const [note, setNote] = useState('');
@@ -136,6 +138,17 @@ function AddWordSheet({ open, onClose, onSave }: { open: boolean; onClose: () =>
     const end = el?.selectionEnd ?? target.length;
     setTarget(target.slice(0, start) + s + target.slice(end));
     requestAnimationFrame(() => el?.setSelectionRange(start + s.length, start + s.length));
+  };
+
+  const dup = findCourseMatch(lang, target);
+
+  const reviewInstead = () => {
+    if (!dup) return;
+    markDue(lang, dup.item.id);
+    pushToast({ title: 'Zur Wiederholung vorgemerkt', desc: `„${dup.item.target}“ ist jetzt im Smart Review fällig`, icon: '↻', tone: 'info' });
+    setTarget('');
+    setDe('');
+    setNote('');
   };
 
   const save = (e: React.FormEvent) => {
@@ -158,6 +171,18 @@ function AddWordSheet({ open, onClose, onSave }: { open: boolean; onClose: () =>
         </label>
         {lang === 'ru' && target && <p className="font-mono text-xs text-steel">Lautschrift: {translitRu(target)}</p>}
         <SpecialKeys lang={lang} onInsert={insert} onBackspace={() => setTarget((t) => t.slice(0, -1))} />
+        {dup && (
+          <div className="animate-rise rounded-2xl border border-xp/30 bg-xp/[0.07] p-3.5">
+            <p className="text-sm font-semibold">Gibt es schon in der Lektion „{dup.lesson.title}“</p>
+            <p className="mt-0.5 text-sm text-ink-300">
+              {dup.item.target} = {dup.item.de}
+            </p>
+            <p className="mt-1 text-xs text-ink-400">Statt einer doppelten Karte kannst du das vorhandene Wort sofort zur Wiederholung vormerken. Dein Lernstand bleibt dann an einer Stelle.</p>
+            <button type="button" className="btn-xp mt-3 w-full !py-2.5" onClick={reviewInstead}>
+              Zur Wiederholung vormerken
+            </button>
+          </div>
+        )}
         <label className="block">
           <span className="label mb-1.5 block">Deutsch</span>
           <input className="input" value={de} onChange={(e) => setDe(e.target.value)} placeholder="z. B. der Schmetterling" />
@@ -166,8 +191,8 @@ function AddWordSheet({ open, onClose, onSave }: { open: boolean; onClose: () =>
           <span className="label mb-1.5 block">Notiz (optional)</span>
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Kontext, Merkhilfe …" />
         </label>
-        <button className="btn-xp w-full" disabled={!target.trim() || !de.trim()}>
-          <IconPlus size={18} /> Hinzufügen
+        <button className={dup ? 'btn-ghost w-full' : 'btn-xp w-full'} disabled={!target.trim() || !de.trim()}>
+          <IconPlus size={18} /> {dup ? 'Trotzdem als eigenes Wort hinzufügen' : 'Hinzufügen'}
         </button>
         {saved > 0 && <p className="text-center text-sm text-go">✓ {saved} gespeichert. Erscheint in Review & „Meine Wörter“.</p>}
       </form>

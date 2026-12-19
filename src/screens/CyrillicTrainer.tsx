@@ -123,7 +123,7 @@ export function CyrillicTrainer() {
                       key={l.upper}
                       onClick={() => {
                         setDetail(l);
-                        speak(l.example, 'ru-RU');
+                        speak(l.example, 'ru-RU', { force: true });
                       }}
                       className={`card flex aspect-square flex-col items-center justify-center transition active:scale-95 hover:border-white/20 ${g === 'falsch' ? '!border-bad/25' : ''}`}
                     >

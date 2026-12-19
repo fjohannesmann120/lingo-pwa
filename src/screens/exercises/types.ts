@@ -15,4 +15,6 @@ export interface ExerciseProps {
   lang: Lang;
   locked: boolean;
   onResult: (r: ExerciseResult) => void;
+  /** Nur bei Hörübungen: „Kann gerade nicht hören“ */
+  onCantListen?: () => void;
 }

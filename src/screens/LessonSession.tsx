@@ -3,11 +3,12 @@ import { useStore, type CommitOutcome } from '../state/store';
 import { useNav } from '../nav';
 import { COURSES, allItems, findLesson } from '../data';
 import { buildSession, shuffle } from '../lib/exercises';
-import { BASE_XP, comboMultiplier } from '../lib/gamification';
+import { BASE_XP, comboMultiplier, isSilent } from '../lib/gamification';
+import { itemExercise } from '../lib/exercises';
 import { sfx } from '../lib/sound';
 import { fireConfetti } from '../components/Confetti';
 import { ProgressBar, TargetText } from '../components/ui';
-import { IconCheck, IconFlame, IconX, IconTrophy } from '../components/Icons';
+import { IconCheck, IconFlame, IconX, IconTrophy, IconHeadphones, IconHeadphonesOff } from '../components/Icons';
 import { MultipleChoice } from './exercises/MultipleChoice';
 import { BuildSentence } from './exercises/BuildSentence';
 import { WriteChallenge } from './exercises/WriteChallenge';
@@ -22,12 +23,13 @@ interface Props {
 }
 
 export function LessonSession({ lessonId, mixed }: Props) {
-  const { state, lang, recordAnswer, commitSession } = useStore();
+  const { state, lang, recordAnswer, commitSession, updateSettings } = useStore();
+  const silent = isSilent(state);
   const nav = useNav();
   const lp = state.langs[lang];
 
   // Lektion bzw. Pseudo-Lektion für gemischtes Training – nur einmal beim Start berechnen
-  const [{ lesson, queue: initialQueue }] = useState(() => {
+  const [{ lesson, pool, queue: initialQueue }] = useState(() => {
     const pool = allItems(lang, lp.custom);
     let l: Lesson | undefined;
     if (mixed) {
@@ -38,7 +40,7 @@ export function LessonSession({ lessonId, mixed }: Props) {
       l = findLesson(lang, lessonId!, lp.custom);
     }
     const lessonObj: Lesson = l ?? { id: 'empty', level: 'A1', title: '–', subtitle: '', icon: '', items: [], sentences: [] };
-    return { lesson: lessonObj, queue: buildSession(lessonObj, lp, pool, mixed ? 10 : lessonObj.items.length > 12 ? 10 : 8) };
+    return { lesson: lessonObj, pool, queue: buildSession(lessonObj, lp, pool, mixed ? 10 : lessonObj.items.length > 12 ? 10 : 8, { noListen: isSilent(state) }) };
   });
 
   const [queue, setQueue] = useState<Exercise[]>(initialQueue);
@@ -124,11 +126,20 @@ export function LessonSession({ lessonId, mixed }: Props) {
   });
 
   const mult = comboMultiplier(combo);
+
+  /** Leise-Modus umschalten; offene Hörübungen werden zu Leseübungen (ohne Strafe) */
+  const setSilent = (on: boolean) => {
+    updateSettings({ silentUntil: on ? Date.now() + 60 * 60_000 : 0 });
+    if (!on) return;
+    setQueue((q) =>
+      q.map((e, i) => (i < index || (i === index && feedback) || e.kind !== 'listen' ? e : { ...itemExercise(i % 2 ? 'mc' : 'mcReverse', e.item!, pool, lesson.items), key: e.key })),
+    );
+  };
   const exitNow = () => nav.close();
 
   let body: React.ReactNode = null;
   if (ex) {
-    const props = { ex, lang, locked: !!feedback, onResult: handleResult };
+    const props = { ex, lang, locked: !!feedback, onResult: handleResult, onCantListen: () => setSilent(true) };
     body =
       ex.kind === 'build' ? <BuildSentence key={ex.key + index} {...props} /> :
       ex.kind === 'write' ? <WriteChallenge key={ex.key + index} {...props} /> :
@@ -212,6 +223,14 @@ export function LessonSession({ lessonId, mixed }: Props) {
         <div className="flex-1">
           <ProgressBar value={progress} color="xp" height={8} />
         </div>
+        <button
+          onClick={() => setSilent(!silent)}
+          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition ${silent ? 'bg-sky/20 text-sky-glow' : 'bg-white/5 text-ink-400 hover:text-white'}`}
+          aria-label={silent ? 'Leise-Modus aus' : 'Leise-Modus an (1 Stunde)'}
+          title={silent ? 'Leise-Modus aktiv – tippen zum Ausschalten' : 'Kann gerade nicht hören (1 Stunde)'}
+        >
+          {silent ? <IconHeadphonesOff size={17} /> : <IconHeadphones size={17} />}
+        </button>
         <div className={`flex items-center gap-1 font-mono text-[13px] font-bold transition ${combo >= 3 ? 'text-xp' : 'text-ink-500'}`}>
           <IconFlame size={16} className={combo >= 3 ? 'animate-pulse' : ''} />
           {combo}

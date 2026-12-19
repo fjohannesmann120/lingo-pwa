@@ -5,6 +5,13 @@
 //  • Die Synthese hängt manchmal im Pause-Zustand → resume() und notfalls ein zweiter Versuch.
 let voices: SpeechSynthesisVoice[] = [];
 let unlocked = false;
+let silent = false;
+
+/** Leise-Modus: nur noch Vorlesen auf ausdrücklichen Tipp (force) */
+export function setSpeechSilent(v: boolean) {
+  silent = v;
+  if (v && speechSupported()) window.speechSynthesis.cancel();
+}
 
 export const speechSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
@@ -60,8 +67,9 @@ function pickVoice(code: string): SpeechSynthesisVoice | undefined {
 
 let attempt = 0;
 
-export function speak(text: string, code: string, opts: { slow?: boolean; slowRate?: number } = {}) {
+export function speak(text: string, code: string, opts: { slow?: boolean; slowRate?: number; force?: boolean } = {}) {
   if (!speechSupported()) return;
+  if (silent && !opts.force) return;
   const synth = window.speechSynthesis;
   const id = ++attempt;
   const busy = synth.speaking || synth.pending;
